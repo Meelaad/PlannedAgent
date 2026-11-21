@@ -36,6 +36,13 @@ It has a Swing GUI and a command-line interface. It runs on the free Gemini API,
 
 The AI never changes your plan directly. Every change is shown as a proposal first; nothing happens until you apply it, and an applied change can be undone.
 
+## Demo videos
+
+* GUI: https://youtu.be/BwwiOlb1ZvE (all 11 features in the window)
+* CLI: https://youtu.be/JmfYR--l6z8 (the same features from the terminal)
+
+The [Stage 2 report](docs/stage2/stage2-report.pdf) links every feature to its start time in both videos and has screenshots of each one.
+
 ## Prerequisites
 
 * **Java 21** (a JDK, for example Eclipse Temurin 21). Check with `java -version`.
@@ -103,6 +110,53 @@ java -jar target/plannedagent.jar
 Commands that make a proposal (`schedule`, `ask`, `review`) show it and ask before applying; add `--yes` to apply without asking (useful for scripts). Each `ask` starts a new conversation; the GUI chat keeps the conversation going.
 
 You can also open the folder in IntelliJ IDEA or Eclipse as a Maven project and run `ca.yorku.plannedagent.app.App`.
+
+### CLI options
+
+| Option | What it does |
+|---|---|
+| `--input <file>` | Reads the text for `add` or `ask` from a file instead of the command line. With no command, `--input` runs the agent (`ask`) on the file. |
+| `--input -` | Reads the text from standard input (a pipe). Add `--yes` too, because standard input can't answer the y/N question after that. |
+| `--llm gemini` or `--llm ollama` | The LLM for this run, instead of `PLANNER_LLM`. It also works for the GUI: `./plannedagent --llm ollama`. |
+| `--yes` | Applies the proposal (or saves the tasks) without asking. |
+| `--strategy deadline\|priority\|shortest` | The order `schedule` uses (default `deadline`). |
+
+The text can be up to 10,000 characters, and files saved from Windows PowerShell with `>` work too. `./plannedagent help` lists every command and option.
+
+### Example: run the agent on a task file
+
+The `examples/` folder has two input files: `new-tasks.txt` (three things to do, one per line) and `task.txt` (what the agent should do: "Plan my week. I never study after 9pm.").
+
+```
+$ java -jar target/plannedagent.jar add --input examples/new-tasks.txt --yes
+1. Essay draft | 120 min | due Fri Nov 27 23:59 | HIGH
+2. Gym (1/2) | 60 min | due none | MEDIUM
+3. Gym (2/2) | 60 min | due none | MEDIUM
+4. Call mom | 15 min | due Sun Nov 22 20:00 | MEDIUM
+Saved.
+
+$ java -jar target/plannedagent.jar --llm gemini --input examples/task.txt
+  ... using remember_preference
+  ... using schedule_tasks
+I have created a proposal to schedule your tasks starting tomorrow morning, keeping all study times before 9 PM. You can now apply these changes.
+
+Schedule (deadline first): 4 new blocks.
+- Add 'Call mom' Sat Nov 21 08:00-08:15
+- Add 'Essay draft' Sat Nov 21 08:30-10:30
+- Add 'Gym (1/2)' Sat Nov 21 10:30-11:30
+- Add 'Gym (2/2)' Sat Nov 21 11:30-12:30
+Apply this? [y/N] y
+Applied 4 changes.
+```
+
+This run was on Fri Nov 20, 2026. The dates follow the day you run it, and the AI's wording changes a little each time. From a pipe instead of a file:
+
+```sh
+echo "move Gym (2/2) to Sunday at 10am" | java -jar target/plannedagent.jar ask --input - --yes
+Get-Content examples\task.txt | java -jar target\plannedagent.jar --input - --yes    # Windows PowerShell
+```
+
+These commands use your normal data folder. To try them on an empty one, set `PLANNER_DATA` first (see Sample data below).
 
 ## Sample data
 

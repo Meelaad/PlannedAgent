@@ -21,8 +21,10 @@ obj=:ActivityLog~log
 obj=:MainWindow~w
 obj=:MainController~c
 obj=:PlannerCli~cli
+app-&gt;&gt;&gt;app + : takeLlmOption(args)
+tick=1
 app-&gt;&gt;&gt;cfg : load(".env")
-cfg.&gt;app : settings (env variables win)
+cfg.&gt;app : settings (--llm wins, then env variables, then .env)
 app-&gt;&gt;&gt;st : JsonStorage(dataDir/workspace.json)
 app-&gt;&gt;&gt;st : load()
 st.&gt;app : workspace, or an empty one on first run
@@ -47,7 +49,7 @@ app-&gt;&gt;&gt;log : ActivityLog(dataDir/activity.log)
 app-&gt;&gt;&gt;f : subscribe(log)
 f-&gt;&gt;&gt;eb : attach(observer)
 combinedFragment=alt~a2 app cli
-app:[no command-line arguments - start the GUI]
+app:[no arguments left after --llm - start the GUI]
 app-&gt;&gt;&gt;w : MainWindow()
 app-&gt;&gt;&gt;c : MainController(facade, window)
 c-&gt;&gt;&gt;w : bind(controller)
@@ -57,7 +59,7 @@ app-&gt;&gt;&gt;f : subscribe(controller)
 f-&gt;&gt;&gt;eb : attach(observer)
 app-&gt;&gt;&gt;w : showWindow()
 ..=a2
-app:[arguments given, or no screen - run the CLI]
+app:[a command or option given, or no screen - run the CLI]
 app-&gt;&gt;&gt;cli : PlannerCli(facade)
 app-&gt;&gt;&gt;cli : run(args)
 --=a2</panel_attributes>

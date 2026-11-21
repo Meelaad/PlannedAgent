@@ -86,18 +86,19 @@ Agent
   <element>
     <id>UMLClass</id>
     <coordinates>
-      <x>1320</x>
-      <y>400</y>
-      <w>320</w>
-      <h>160</h>
+      <x>1300</x>
+      <y>395</y>
+      <w>360</w>
+      <h>170</h>
     </coordinates>
     <panel_attributes>App
 --
 _+main(args: String[]): void_
+_~takeLlmOption(words: List&lt;String&gt;): String_
 _~createLlm(config: Config): LlmClient_
 _-unavailable(reason: String): LlmClient_
 --
-PLANNER_LLM: gemini or ollama;
+--llm or PLANNER_LLM: gemini or ollama;
 with no key the app still runs
 and AI calls fail with a hint</panel_attributes>
     <additional_attributes></additional_attributes>
@@ -367,13 +368,13 @@ facade</panel_attributes>
     <id>Relation</id>
     <coordinates>
       <x>1440</x>
-      <y>520</y>
+      <y>525</y>
       <w>80</w>
-      <h>220</h>
+      <h>215</h>
     </coordinates>
     <panel_attributes>lt=&lt;.
 &lt;&lt;create&gt;&gt;</panel_attributes>
-    <additional_attributes>40.0;180.0;40.0;40.0</additional_attributes>
+    <additional_attributes>40.0;175.0;40.0;40.0</additional_attributes>
   </element>
   <element>
     <id>Relation</id>
@@ -381,11 +382,11 @@ facade</panel_attributes>
       <x>1440</x>
       <y>220</y>
       <w>80</w>
-      <h>220</h>
+      <h>215</h>
     </coordinates>
     <panel_attributes>lt=&lt;.
 &lt;&lt;use&gt;&gt;</panel_attributes>
-    <additional_attributes>40.0;40.0;40.0;180.0</additional_attributes>
+    <additional_attributes>40.0;40.0;40.0;175.0</additional_attributes>
   </element>
   <element>
     <id>Relation</id>

@@ -123,21 +123,24 @@ PlannerFacade
     <id>UMLClass</id>
     <coordinates>
       <x>2550</x>
-      <y>205</y>
+      <y>165</y>
       <w>390</w>
-      <h>340</h>
+      <h>420</h>
     </coordinates>
     <panel_attributes>PlannerCli
 --
 -facade: PlannerFacade
 -in: BufferedReader
 -out: PrintStream
+-inputFromStdin: boolean
 --
 +PlannerCli(facade: PlannerFacade)
 +run(args: String[]): void
 -addFromText(a: Args): void
 -event(a: Args): void
 -ask(a: Args): void
+-text(a: Args, what: String): String
+-readFile(name: String): String
 -review(a: Args): void
 -confirm(proposal: Proposal, yes: boolean): void
 -printReport(): void
@@ -146,7 +149,9 @@ PlannerFacade
 commands: add, new, tasks, done, delete,
 event, events, week, schedule, conflicts,
 ask, undo, redo, review, report, export,
-help; --yes applies without asking</panel_attributes>
+help; --yes applies without asking;
+--input &lt;file&gt; (or - for standard input)
+gives add and ask their text</panel_attributes>
     <additional_attributes></additional_attributes>
   </element>
   <element>

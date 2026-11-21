@@ -10,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -75,6 +76,16 @@ class ConfigTest {
                     () -> llm.complete(new LlmRequest("s", List.of(), false)));
             assertFalse(e.getMessage().isBlank());
         }
+    }
+
+    @Test
+    void llmOptionIsTakenOutOfTheArguments() {
+        List<String> words = new ArrayList<>(List.of("--llm", "Ollama", "ask", "plan my week"));
+        assertEquals("ollama", App.takeLlmOption(words));
+        assertEquals(List.of("ask", "plan my week"), words);
+        assertNull(App.takeLlmOption(new ArrayList<>(List.of("tasks"))));
+        assertThrows(IllegalArgumentException.class, () -> App.takeLlmOption(new ArrayList<>(List.of("ask", "--llm"))));
+        assertThrows(IllegalArgumentException.class, () -> App.takeLlmOption(new ArrayList<>(List.of("--llm", "chatgpt"))));
     }
 
     private Config config(String content) throws Exception {

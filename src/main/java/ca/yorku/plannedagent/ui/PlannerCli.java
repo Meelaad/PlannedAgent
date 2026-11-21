@@ -21,7 +21,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -38,10 +42,12 @@ import java.util.Map;
 public class PlannerCli {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE MMM d", Locale.ENGLISH);
+    static final int MAX_INPUT = 10_000;
 
     private final PlannerFacade facade;
     private final BufferedReader in;
     private final PrintStream out;
+    private boolean inputFromStdin;
 
     public PlannerCli(PlannerFacade facade) {
         this(facade, System.in, System.out);
@@ -65,9 +71,17 @@ public class PlannerCli {
                 print("Warning: " + message);
             }
         });
+        String command = args[0].toLowerCase(Locale.ROOT);
         Args a = Args.parse(Arrays.copyOfRange(args, 1, args.length));
+        if (command.startsWith("--") && !command.equals("--help") && Args.parse(args).flag("input")) {
+            command = "ask";
+            a = Args.parse(args);
+        }
         try {
-            switch (args[0].toLowerCase(Locale.ROOT)) {
+            if (a.flag("input") && !command.equals("add") && !command.equals("ask")) {
+                throw new IllegalArgumentException("--input works with add and ask");
+            }
+            switch (command) {
                 case "add" -> addFromText(a);
                 case "new" -> newTask(a);
                 case "tasks" -> printTasks();
@@ -109,7 +123,7 @@ public class PlannerCli {
     }
 
     private void addFromText(Args a) {
-        String text = a.text("the tasks, e.g. add \"EECS report Friday about 3 hours, gym 3 times\"");
+        String text = text(a, "the tasks, e.g. add \"EECS report Friday about 3 hours, gym 3 times\"");
         List<Task> tasks;
         try {
             tasks = facade.tasksFromText(text);
@@ -167,7 +181,7 @@ public class PlannerCli {
     }
 
     private void ask(Args a) {
-        AgentReply reply = facade.chat(a.text("a message, e.g. ask \"plan my week\""));
+        AgentReply reply = facade.chat(text(a, "a message, e.g. ask \"plan my week\""));
         print(reply.text);
         if (reply.proposal != null) {
             print("");
@@ -211,6 +225,80 @@ public class PlannerCli {
             print("");
             print(reply.proposal.getSummary());
             confirm(reply.proposal, a.flag("yes"));
+        }
+    }
+
+    private String text(Args a, String what) {
+        if (!a.flag("input")) {
+            return a.text(what);
+        }
+        if (!a.positional.isEmpty()) {
+            throw new IllegalArgumentException("Give the text or --input, not both");
+        }
+        String name = a.option("input", "");
+        if (name.isEmpty()) {
+            throw new IllegalArgumentException("--input needs a file name, or - for standard input");
+        }
+        String source = name.equals("-") ? "Standard input" : name;
+        String text = name.equals("-") ? readStdin() : readFile(name);
+        if (text.startsWith("\uFEFF")) {
+            text = text.substring(1);
+        }
+        text = text.strip();
+        if (text.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException(source + " is not a text file");
+        }
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException(source + " is empty");
+        }
+        if (text.length() > MAX_INPUT) {
+            throw new IllegalArgumentException(source + " is too long (max " + MAX_INPUT + " characters)");
+        }
+        return text;
+    }
+
+    private String readStdin() {
+        inputFromStdin = true;
+        StringBuilder text = new StringBuilder();
+        char[] buffer = new char[4096];
+        try {
+            int n;
+            while (text.length() <= MAX_INPUT && (n = in.read(buffer)) != -1) {
+                text.append(buffer, 0, n);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not read standard input", e);
+        }
+        return text.toString();
+    }
+
+    private static String readFile(String name) {
+        Path file = Path.of(name);
+        byte[] bytes;
+        try {
+            if (!Files.isRegularFile(file)) {
+                throw new IllegalArgumentException("No such file: " + name);
+            }
+            if (Files.size(file) > 4L * MAX_INPUT) {
+                throw new IllegalArgumentException(name + " is too long (max " + MAX_INPUT + " characters)");
+            }
+            bytes = Files.readAllBytes(file);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Could not read " + name);
+        }
+        Charset charset = StandardCharsets.UTF_8;
+        int skip = 0;
+        if (bytes.length >= 2 && bytes[0] == (byte) 0xFF && bytes[1] == (byte) 0xFE) {
+            charset = StandardCharsets.UTF_16LE;
+            skip = 2;
+        } else if (bytes.length >= 2 && bytes[0] == (byte) 0xFE && bytes[1] == (byte) 0xFF) {
+            charset = StandardCharsets.UTF_16BE;
+            skip = 2;
+        }
+        try {
+            return charset.newDecoder().decode(ByteBuffer.wrap(bytes, skip, bytes.length - skip)).toString();
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException(name + " is not a text file");
         }
     }
 
@@ -301,7 +389,8 @@ public class PlannerCli {
     private void printHelp() {
         print("""
                 PlannedAgent - turns your to-do list into a week plan.
-                Usage: plannedagent <command> [options]   (no command opens the window)
+                Usage: plannedagent [--llm gemini|ollama] <command> [options]   (no command opens the window)
+                       plannedagent [--llm gemini|ollama] --input <file> [--yes]   run the agent on the task in a file
 
                   add "<text>" [--yes]              add tasks from one sentence (AI)
                   new "<title>" --minutes N [--due YYYY-MM-DDTHH:MM] [--priority low|medium|high] [--outdoor]
@@ -314,10 +403,19 @@ public class PlannerCli {
                   export <file.ics>                 export events and planned blocks to a calendar file
                   report                            this week's numbers and a short summary (AI)
                   ask "<message>" [--yes]           talk to the agent (AI)
-                  undo | redo                       undo or redo the last applied change""");
+                  undo | redo                       undo or redo the last applied change
+
+                Options:
+                  --input <file>                    read the text for add or ask from a file; --input - reads standard input
+                  --llm gemini|ollama               the LLM for this run (instead of PLANNER_LLM)
+                  --yes                             apply without asking""");
     }
 
     private boolean yes(String question) {
+        if (inputFromStdin) {
+            print(question + "(no answer: standard input held the text, add --yes to apply)");
+            return false;
+        }
         return answer(question).startsWith("y");
     }
 
@@ -361,10 +459,10 @@ public class PlannerCli {
                 if (word.startsWith("--") && word.length() > 2) {
                     String name = word.substring(2).toLowerCase(Locale.ROOT);
                     boolean hasValue = i + 1 < words.length && !words[i + 1].startsWith("--");
-                    if (hasValue && !name.equals("yes") && !name.equals("outdoor")) {
-                        args.options.put(name, words[++i]);
-                    } else {
+                    if (name.equals("yes") || name.equals("outdoor")) {
                         args.options.put(name, "true");
+                    } else {
+                        args.options.put(name, hasValue ? words[++i] : "");
                     }
                 } else {
                     args.positional.add(word);

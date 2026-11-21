@@ -17,7 +17,12 @@ import javax.swing.UnsupportedLookAndFeelException;
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Start-up (SD1): reads the settings, picks the LLM, loads the workspace and wires the facade.
@@ -31,7 +36,19 @@ public final class App {
     }
 
     public static void main(String[] args) {
-        Config config = Config.load(Path.of(".env"));
+        List<String> words = new ArrayList<>(Arrays.asList(args));
+        Map<String, String> environment = new HashMap<>(System.getenv());
+        try {
+            String llm = takeLlmOption(words);
+            if (llm != null) {
+                environment.put("PLANNER_LLM", llm);
+            }
+        } catch (IllegalArgumentException e) {
+            System.err.println("Error: " + e.getMessage());
+            System.exit(2);
+            return;
+        }
+        Config config = Config.load(Path.of(".env"), environment);
         Path dataDir = Path.of(config.get("PLANNER_DATA", Path.of(System.getProperty("user.home"), ".plannedagent").toString()));
         JsonStorage storage = new JsonStorage(dataDir.resolve("workspace.json"));
         Workspace workspace;
@@ -50,8 +67,8 @@ public final class App {
                 Clock.systemDefaultZone());
         facade.subscribe(new ActivityLog(dataDir.resolve("activity.log")));
 
-        if (args.length > 0 || GraphicsEnvironment.isHeadless()) {
-            new PlannerCli(facade).run(args);
+        if (!words.isEmpty() || GraphicsEnvironment.isHeadless()) {
+            new PlannerCli(facade).run(words.toArray(String[]::new));
             return;
         }
         SwingUtilities.invokeLater(() -> {
@@ -64,6 +81,26 @@ public final class App {
             facade.subscribe(new MainController(facade, window));
             window.showWindow();
         });
+    }
+
+    static String takeLlmOption(List<String> words) {
+        String provider = null;
+        int i = 0;
+        while (i < words.size()) {
+            if (!words.get(i).equalsIgnoreCase("--llm")) {
+                i++;
+            } else if (i + 1 >= words.size()) {
+                throw new IllegalArgumentException("--llm needs gemini or ollama");
+            } else {
+                provider = words.get(i + 1).toLowerCase(Locale.ROOT);
+                if (!provider.equals("gemini") && !provider.equals("ollama")) {
+                    throw new IllegalArgumentException("--llm must be gemini or ollama, not '" + words.get(i + 1) + "'");
+                }
+                words.remove(i + 1);
+                words.remove(i);
+            }
+        }
+        return provider;
     }
 
     /** PLANNER_LLM picks the adapter. Without a usable setup the app still runs; only AI calls fail, with a hint. */

@@ -12,6 +12,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -161,6 +162,76 @@ class PlannerCliTest {
         String output = run("", "fly");
         assertTrue(output.contains("Unknown command 'fly'"));
         assertTrue(output.contains("Usage: plannedagent"));
+    }
+
+    @Test
+    void askReadsTheTaskFromAFile() throws Exception {
+        ScriptedLlm llm = new ScriptedLlm(
+                "{\"tool\": \"schedule_tasks\", \"args\": {}}",
+                "{\"answer\": \"Your week is ready.\"}");
+        facade = facade(llm);
+        run("", "new", "Gym", "--minutes", "60");
+        Path task = Files.writeString(dir.resolve("task.txt"), "Plan my week.\nKeep Sunday free.\n");
+
+        String output = run("y\n", "ask", "--input", task.toString());
+
+        assertTrue(String.join("\n", llm.requests.get(0).messages).contains("Plan my week.\nKeep Sunday free."));
+        assertTrue(output.contains("Your week is ready."));
+        assertTrue(output.contains("Applied 1 change."));
+    }
+
+    @Test
+    void inputWithoutACommandRunsTheAgent() throws Exception {
+        facade = facade(new ScriptedLlm(
+                "{\"tool\": \"schedule_tasks\", \"args\": {}}",
+                "{\"answer\": \"Your week is ready.\"}"));
+        run("", "new", "Gym", "--minutes", "60");
+        Path task = Files.writeString(dir.resolve("task.txt"), "plan my week");
+
+        String output = run("", "--input", task.toString(), "--yes");
+
+        assertTrue(output.contains("... using schedule_tasks"));
+        assertTrue(output.contains("Applied 1 change."));
+    }
+
+    @Test
+    void standardInputNeedsYesToApply() {
+        String reply = "{\"tasks\": [{\"title\": \"Gym\", \"minutes\": 60}]}";
+        facade = facade(new ScriptedLlm(reply, reply));
+
+        String output = run("gym for an hour\n", "add", "--input", "-");
+        assertTrue(output.contains("add --yes to apply"));
+        assertTrue(facade.getWorkspace().getTasks().isEmpty());
+
+        assertTrue(run("gym for an hour\n", "add", "--input", "-", "--yes").contains("Saved."));
+        assertEquals(1, facade.getWorkspace().getTasks().size());
+    }
+
+    @Test
+    void readsUtf16FilesFromWindowsPowerShell() throws Exception {
+        ScriptedLlm llm = new ScriptedLlm("{\"tasks\": [{\"title\": \"Café shift\", \"minutes\": 60}]}");
+        facade = facade(llm);
+        Path file = Files.write(dir.resolve("tasks.txt"), "\uFEFFcafé shift tomorrow\r\n".getBytes(StandardCharsets.UTF_16LE));
+
+        assertTrue(run("", "add", "--input", file.toString(), "--yes").contains("Saved."));
+        assertTrue(String.join("\n", llm.requests.get(0).messages).contains("café shift tomorrow"));
+    }
+
+    @Test
+    void badInputIsExplained() throws Exception {
+        facade = facade(new ScriptedLlm());
+        Path empty = Files.writeString(dir.resolve("empty.txt"), "  \n");
+        Path binary = Files.write(dir.resolve("data.bin"), new byte[]{(byte) 0xC3, (byte) 0x28});
+        Path big = Files.writeString(dir.resolve("big.txt"), "x".repeat(PlannerCli.MAX_INPUT + 1));
+
+        assertTrue(run("", "ask", "--input", dir.resolve("missing.txt").toString()).contains("Error: No such file"));
+        assertTrue(run("", "ask", "--input", empty.toString()).contains("is empty"));
+        assertTrue(run("", "ask", "--input", binary.toString()).contains("is not a text file"));
+        assertTrue(run("", "ask", "--input", big.toString()).contains("is too long"));
+        assertTrue(run("", "ask", "hello", "--input", empty.toString()).contains("not both"));
+        assertTrue(run("", "ask", "--input").contains("--input needs a file name"));
+        assertTrue(run("", "tasks", "--input", empty.toString()).contains("--input works with add and ask"));
+        assertTrue(run("", "--yes").contains("Unknown command '--yes'"));
     }
 
     @Test

@@ -1,0 +1,16 @@
+# preflight started 2026-12-15 19:29:49
+# docker run --rm -e GEMINI_API_KEY -e PLANNER_LLM --mount type=bind,source=C:/Users/<me>/IdeaProjects/PlannedAgent/kuma/results,target=/results -e PREFLIGHT_INPUTS java-agent-eval:course python preflight.py
+# PREFLIGHT_INPUTS=["Two rules: I don't work before 10:00 and Sunday is my day off. Remember that and then plan my week.","yes","What do I have on Sunday?"]
+Trace spans/models/tools: 8 4 3
+Trace reasons: []
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 1 0 0
+Trace reasons: []
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 5 3 1
+Trace reasons: []
+Redacted or partial Evidence is not complete capture.
+Preflight: execution PASS; 3 Inputs in one Java session
+# exit 0 after 5s

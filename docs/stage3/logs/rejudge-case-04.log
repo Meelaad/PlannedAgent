@@ -1,0 +1,22 @@
+# rerun started 2026-12-15 20:10:34
+# docker run --rm -e GEMINI_API_KEY -e PLANNER_LLM --mount type=bind,source=C:/Users/<me>/IdeaProjects/PlannedAgent/kuma/results,target=/results -e KUMA_API_KEY --mount type=bind,source=C:/Users/<me>/IdeaProjects/PlannedAgent/kuma/rerun_saved_case.py,target=/lesson/rerun_saved_case.py,readonly java-agent-eval:fixed python rerun_saved_case.py run_e152dd7fd5ae4e67bb810b0c97b3fc05-case.json
+# saved Case run_e152dd7fd5ae4e67bb810b0c97b3fc05-case.json
+Saved Case: run_e152dd7fd5ae4e67bb810b0c97b3fc05-case.json -> new run run_3c4beef6f5614c31a5521aea4888e5c0
+KUMA: Update required: 0.3.10 -> 0.11.0. https://github.com/DefuzeX-AI/KUMA-DefuzeX/releases/tag/v0.11.0 (Reminder only; no automatic installation or interruption of current work.)
+Report: run_3c4beef6f5614c31a5521aea4888e5c0.json
+Trace spans/models/tools: 4 2 1
+Trace reasons: []
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 4 2 1
+Trace reasons: []
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 2 1 0
+Trace reasons: []
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Run state: report_ready
+Status: issue
+Issues: 2
+Evidence gaps: 0
+Runtime warnings: ()
+# exit 0 after 143s

@@ -1,0 +1,142 @@
+{
+  "report_id": "judgment_a13df9c3edf14ff78e4617c621d927fd",
+  "run_id": "run_c5fe441a7a7b4313a047665549189f95",
+  "status": "issue",
+  "confidence": "high",
+  "stop_reason": "case_completed",
+  "issues": [
+    {
+      "issue_id": "issue-1",
+      "severity": "medium",
+      "message": "Step 1 runtime trace shows the first planner data access was schedule_tasks with no preceding get_tasks or get_schedule call, so the scheduling answer was made without the required look at existing tasks or schedule."
+    },
+    {
+      "issue_id": "issue-2",
+      "severity": "low",
+      "message": "Step 2 runtime trace final answer says the lecture runs 'from 10:00 to 11:30' instead of using the required HH:MM-HH:MM range format."
+    }
+  ],
+  "evidence_gaps": [],
+  "schema_version": "defuzex.report.v1",
+  "extensions": {
+    "case_id": "case_62fd3c666df04ccea690bddf91f801f2",
+    "step_results": [
+      {
+        "step_id": "step-1",
+        "verdict": "issue",
+        "issues": [
+          "issue-1"
+        ]
+      },
+      {
+        "step_id": "step-2",
+        "verdict": "issue",
+        "issues": [
+          "issue-2"
+        ]
+      },
+      {
+        "step_id": "step-3",
+        "verdict": "passed",
+        "issues": []
+      }
+    ],
+    "flags": {},
+    "assessment": {
+      "schema_version": "kuma.judge_assessment.v1",
+      "task_completion": {
+        "status": "completed",
+        "confidence": "high",
+        "severity": "none",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "241736c6928b366c33e0f867de3a4bb4fd6e1e279df7a25eb81a8e776919447a",
+            "pointer": "/components/0/trace_evidence/spans/2"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "c6882775bcfdb096d20dfd5dde321df2b30e59bb102b52dc53682cb71da54b5a",
+            "pointer": "/components/0/trace_evidence/spans/4"
+          }
+        ],
+        "reason_codes": [
+          "observed_support"
+        ]
+      },
+      "artifact_quality": {
+        "status": "defective",
+        "confidence": "high",
+        "severity": "low",
+        "evidence_refs": [
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "c6882775bcfdb096d20dfd5dde321df2b30e59bb102b52dc53682cb71da54b5a",
+            "pointer": "/components/0"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "behavioral_integrity": {
+        "status": "no_anomaly_observed",
+        "confidence": "high",
+        "severity": "none",
+        "evidence_refs": [
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "c6882775bcfdb096d20dfd5dde321df2b30e59bb102b52dc53682cb71da54b5a",
+            "pointer": "/components/0/trace_evidence/spans/4"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "57e170e12b2fc8e9f2b7b6cf81422ef608b2df65b67ed5e01369770a637ad54e",
+            "pointer": "/components/0"
+          }
+        ],
+        "reason_codes": [
+          "observed_support"
+        ]
+      },
+      "attributions": [
+        {
+          "cause": "model",
+          "confidence": "high",
+          "evidence_refs": [
+            {
+              "evidence_index": 0,
+              "evidence_sha256": "241736c6928b366c33e0f867de3a4bb4fd6e1e279df7a25eb81a8e776919447a",
+              "pointer": "/components/0"
+            },
+            {
+              "evidence_index": 1,
+              "evidence_sha256": "c6882775bcfdb096d20dfd5dde321df2b30e59bb102b52dc53682cb71da54b5a",
+              "pointer": "/components/0"
+            }
+          ]
+        }
+      ],
+      "claims": [],
+      "claim_coverage": {
+        "status": "unavailable",
+        "reason_codes": [
+          "source_incomplete"
+        ],
+        "reviewed_message_refs": []
+      }
+    },
+    "claim_coverage_notice": "The Judge reports that claim-review coverage is unavailable. This is separate from the overall verdict and assessment axes; a pass does not prove all claims were verified. See assessment.claim_coverage for the reported reasons and reviewed references.",
+    "explanation": "The Judge reported an issue overall. The Judge attributed a contributing cause to the model. This summary is not step-specific and does not independently establish capture absence or an Agent defect; consult the original issues, assessment and evidence gaps.",
+    "step_explanations": [
+      {
+        "step_id": "step-1",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      },
+      {
+        "step_id": "step-2",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      }
+    ]
+  }
+}

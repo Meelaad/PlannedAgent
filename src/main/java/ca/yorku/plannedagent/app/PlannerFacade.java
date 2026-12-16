@@ -3,6 +3,7 @@ package ca.yorku.plannedagent.app;
 import ca.yorku.plannedagent.agent.Agent;
 import ca.yorku.plannedagent.agent.AgentReply;
 import ca.yorku.plannedagent.agent.ConversationMemory;
+import ca.yorku.plannedagent.agent.Tool;
 import ca.yorku.plannedagent.agent.tools.GetScheduleTool;
 import ca.yorku.plannedagent.agent.tools.GetTasksTool;
 import ca.yorku.plannedagent.agent.tools.MoveTaskTool;
@@ -42,6 +43,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 
 /**
  * Facade pattern: the one entry point used by both the GUI and the CLI.
@@ -72,6 +74,11 @@ public class PlannerFacade {
     }
 
     public PlannerFacade(Workspace workspace, LlmClient llm, JsonStorage storage, WeatherService weather, Clock clock) {
+        this(workspace, llm, storage, weather, clock, UnaryOperator.identity());
+    }
+
+    public PlannerFacade(Workspace workspace, LlmClient llm, JsonStorage storage, WeatherService weather,
+                         Clock clock, UnaryOperator<Tool> decorateTool) {
         this.workspace = Objects.requireNonNull(workspace, "workspace");
         this.storage = Objects.requireNonNull(storage, "storage");
         this.weather = Objects.requireNonNull(weather, "weather");
@@ -83,12 +90,12 @@ public class PlannerFacade {
         this.extractor = new TaskExtractor(llm);
         this.reports = new ReportService(llm);
         this.exporter = new CalendarExporter(clock);
-        this.agent = new Agent(llm, List.of(
+        this.agent = new Agent(llm, List.<Tool>of(
                 new GetTasksTool(),
                 new GetScheduleTool(clock),
                 new ScheduleTasksTool(scheduler, weather, checker, clock),
                 new MoveTaskTool(checker, weather, clock),
-                new RememberPreferenceTool()),
+                new RememberPreferenceTool()).stream().map(decorateTool).toList(),
                 new ConversationMemory(), events, clock);
     }
 
@@ -327,6 +334,12 @@ public class PlannerFacade {
 
     public Workspace getWorkspace() {
         return workspace;
+    }
+
+    /** Keeps confirmations made outside chat in the same conversation. */
+    public void recordExchange(String message, String answer) {
+        agent.getMemory().add("user", message);
+        agent.getMemory().add("agent", answer);
     }
 
     public Proposal getPending() {

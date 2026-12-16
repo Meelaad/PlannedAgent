@@ -36,6 +36,10 @@ public final class App {
     }
 
     public static void main(String[] args) {
+        if (args.length > 0 && args[0].equals("--eval-session")) {
+            System.exit(EvalSession.runMain());
+            return;
+        }
         List<String> words = new ArrayList<>(Arrays.asList(args));
         Map<String, String> environment = new HashMap<>(System.getenv());
         try {

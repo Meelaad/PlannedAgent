@@ -195,13 +195,51 @@ Apply this? [y/N] y
 Applied 4 changes.
 ```
 
+## Stage 3: KUMA evaluation
+
+`java -jar target/plannedagent.jar --eval-session` runs the agent for KUMA. It reads one JSON line per input on stdin and answers with one JSON line on stdout (`{"id", "output", "telemetry_export_ok"}`). One process is one KUMA Case, so the conversation, the plan and a waiting proposal carry over between inputs. Every session starts from the same sample week (5 tasks, 4 fixed events, 2 planned blocks, dates relative to today) in a temp folder, so your own `~/.plannedagent` data is never touched. When a reply has a proposal it ends with "Reply yes to apply it, or no to discard it.", and the next input can say yes or no. Each input gets at most 90 seconds of model time, and every LLM call and tool call is sent as a trace span to KUMA. The code is in `app/EvalSession.java`, `EvalSampleWeek.java`, `EvalInstrumentation.java` and `EvalTrace.java`.
+
+The `kuma/` folder is the course-demo from the KUMA template, with `requirement.md` (the agent profile KUMA uses to make the cases) and a Dockerfile for Java 21 in the Toronto time zone. You need Docker Desktop running.
+
+Build the jar and the image (PowerShell, from the repo folder):
+
+```powershell
+.\mvnw.cmd package
+Copy-Item target\plannedagent.jar kuma\my-agent.jar
+cd kuma
+New-Item -ItemType Directory -Path results -Force | Out-Null
+docker build -t java-agent-eval:course .
+```
+
+Local check with your own questions (free for KUMA, but it calls Gemini):
+
+```powershell
+$env:PLANNER_LLM = 'gemini'
+$env:PREFLIGHT_INPUTS = '["What do I have due in the next few days?", "I never want to work after 9pm. Can you plan my week?", "Yes, please apply it."]'
+docker run --rm -e GEMINI_API_KEY -e PLANNER_LLM -e PREFLIGHT_INPUTS --mount "type=bind,source=$($PWD.Path)/results,target=/results" java-agent-eval:course python preflight.py
+```
+
+It should end with `Preflight: execution PASS; 3 Inputs in one Java session`. `GEMINI_API_KEY` has to be set in your terminal (Docker only gets the name with `-e`, the key itself is never in a file).
+
+Official evaluation (uses KUMA credit, one Case per run):
+
+```powershell
+$kumaSecure = Read-Host 'KUMA API key' -AsSecureString
+$env:KUMA_API_KEY = [System.Net.NetworkCredential]::new('', $kumaSecure).Password
+$env:KUMA_MAX_STEPS = '3'
+docker run --rm -e KUMA_API_KEY -e GEMINI_API_KEY -e PLANNER_LLM -e KUMA_MAX_STEPS --mount "type=bind,source=$($PWD.Path)/results,target=/results" java-agent-eval:course
+Remove-Item Env:KUMA_API_KEY
+```
+
+A finished run prints `Run state: report_ready`. The generated Case is `results/run_<id>-case.json`, the Judge report is `results/run_<id>.json`, and the step submissions with the trace evidence are under `results/.kuma/runs/run_<id>/`. The ten official Cases, the logs and the Codex prompts are in `docs/stage3/`.
+
 ## Tests
 
 ```sh
 ./mvnw test
 ```
 
-The JUnit 5 tests cover the model and task states, the scheduler and strategies, conflicts, commands with undo and redo, storage, the LLM and weather adapters (against a local stub server), the agent loop and its tools (with a scripted fake LLM), the facade and the CLI. No test needs an API key or the internet.
+The JUnit 5 tests cover the model and task states, the scheduler and strategies, conflicts, commands with undo and redo, storage, the LLM and weather adapters (against a local stub server), the agent loop and its tools (with a scripted fake LLM), the facade, the CLI and the KUMA eval session (protocol, state between inputs, yes/no, the time budget and trace export). No test needs an API key or the internet. There are 217 tests.
 
 ## How it is built
 
@@ -213,7 +251,7 @@ src/main/java/ca/yorku/plannedagent/
   agent/        Agent loop, ConversationMemory, Tool and the five tools (agent/tools)
   ai/           LlmClient, GeminiClient, OllamaClient, TaskExtractor
   services/     weather (Open-Meteo), weekly report, .ics export, JSON storage
-  app/          App (start-up), PlannerFacade, EventBus, ActivityLog, Config
+  app/          App (start-up), PlannerFacade, EventBus, ActivityLog, Config, and the KUMA eval session (Eval*)
   ui/           MainWindow, MainController, dialogs (Swing) and PlannerCli
 ```
 

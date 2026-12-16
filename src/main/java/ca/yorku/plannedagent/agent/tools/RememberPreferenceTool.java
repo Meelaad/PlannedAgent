@@ -17,7 +17,8 @@ public class RememberPreferenceTool implements Tool {
 
     @Override
     public String description() {
-        return "saves a lasting rule the student states. Args: rule (NO_WORK_AFTER, NO_WORK_BEFORE or DAY_OFF), "
+        return "saves only lasting rules the student wants to keep (always, never, every week), not constraints for one plan. "
+                + "Args: rule (NO_WORK_AFTER, NO_WORK_BEFORE or DAY_OFF), "
                 + "value (HH:MM for the first two, a day like SUNDAY for DAY_OFF), text (the student's words).";
     }
 

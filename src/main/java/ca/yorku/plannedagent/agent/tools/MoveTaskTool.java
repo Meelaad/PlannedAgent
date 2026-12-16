@@ -64,7 +64,8 @@ public class MoveTaskTool implements Tool {
             if (workspace.getEvents().stream().anyMatch(e -> e.getId().equals(wanted))) {
                 return ToolResult.error(id + " is a fixed event. Fixed events cannot be moved.");
             }
-            return ToolResult.error("There is no planned block '" + id + "'. Call get_schedule to see block ids.");
+            return ToolResult.error("There is no planned block '" + id + "'. Only blocks listed by get_schedule can be moved. "
+                    + "A task that is only in a proposal the student has not applied yet has no block to move.");
         }
 
         LocalDateTime newStart;

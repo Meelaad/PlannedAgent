@@ -5,6 +5,7 @@ import ca.yorku.plannedagent.agent.ScriptedLlm;
 import ca.yorku.plannedagent.commands.Proposal;
 import ca.yorku.plannedagent.model.Conflict;
 import ca.yorku.plannedagent.model.FixedEvent;
+import ca.yorku.plannedagent.model.Preference;
 import ca.yorku.plannedagent.model.Priority;
 import ca.yorku.plannedagent.model.Task;
 import ca.yorku.plannedagent.model.Workspace;
@@ -264,6 +265,85 @@ class PlannerFacadeTest {
 
         assertEquals("22:00", storage.load().getPreferences().get(0).getValue());
         assertTrue(heard.contains("PREFERENCES Preferences: no work after 22:00"));
+    }
+
+    @Test
+    void newRuleDiscardsWaitingProposalThatBreaksIt() {
+        ScriptedLlm llm = new ScriptedLlm(
+                "{\"tool\": \"remember_preference\", \"args\": {\"rule\": \"NO_WORK_AFTER\", \"value\": \"21:00\"}}",
+                "{\"answer\": \"Saved.\"}", "{\"answer\": \"Please ask me to plan again.\"}");
+        PlannerFacade facade = facade(llm, DRY);
+        facade.addTask(new Task("MATH 1090 assignment 4", 120, NOW.plusDays(2), Priority.MEDIUM, false));
+        facade.addEvent(new FixedEvent("Daytime commitments", NOW, NOW.withHour(20)));
+        facade.autoSchedule("deadline");
+        assertNotNull(facade.getPending());
+
+        AgentReply reply = facade.chat("Before I decide, save a rule: no work after 21:00");
+
+        assertNull(facade.getPending());
+        assertNull(reply.proposal);
+        assertTrue(reply.text.startsWith("Saved.\n"));
+        assertTrue(reply.text.contains("The waiting proposal breaks your new rule"));
+        assertTrue(reply.text.contains("no work after 21:00"));
+        assertTrue(reply.text.contains("'MATH 1090 assignment 4' at Mon Nov 2 20:00-22:00"));
+        assertTrue(reply.text.contains("I discarded it. Ask me to plan again."));
+        assertTrue(facade.getWorkspace().getPlan().getBlocks().isEmpty());
+        assertEquals("TODO", facade.getWorkspace().getTask("t1").getStatus());
+        assertEquals("21:00", storage.load().getPreferences().get(0).getValue());
+        assertTrue(heard.contains("PROPOSAL discarded"));
+        assertFalse(facade.undo());
+
+        facade.chat("What happened to the proposal?");
+        assertTrue(llm.requests.get(2).conversation().contains("I discarded it. Ask me to plan again."));
+    }
+
+    @Test
+    void newRuleKeepsWaitingProposalThatStillFits() {
+        ScriptedLlm llm = new ScriptedLlm(
+                "{\"tool\": \"remember_preference\", \"args\": {\"rule\": \"NO_WORK_AFTER\", \"value\": \"21:00\"}}",
+                "{\"answer\": \"Saved.\"}");
+        PlannerFacade facade = facade(llm, DRY);
+        facade.addTask(new Task("MATH 1090 assignment 4", 120, NOW.plusDays(2), Priority.MEDIUM, false));
+        Proposal proposal = facade.autoSchedule("deadline");
+
+        AgentReply reply = facade.chat("Before I decide, save a rule: no work after 21:00");
+
+        assertSame(proposal, facade.getPending());
+        assertEquals("Saved.", reply.text);
+        assertNull(reply.proposal);
+        assertTrue(facade.getWorkspace().getPlan().getBlocks().isEmpty());
+        assertEquals("TODO", facade.getWorkspace().getTask("t1").getStatus());
+        assertEquals("Applied 1 change", facade.applyProposal());
+        assertEquals(NOW, facade.getWorkspace().getPlan().getBlocks().get(0).getStart());
+        assertTrue(facade.undo());
+        assertEquals("TODO", facade.getWorkspace().getTask("t1").getStatus());
+    }
+
+    @Test
+    void applyRefusesMoveProposalThatBreaksRuleSavedAfterItWasMade() {
+        ScriptedLlm llm = new ScriptedLlm(
+                "{\"tool\": \"move_task\", \"args\": {\"blockId\": \"b2\", \"day\": \"2026-11-02\", \"time\": \"20:00\"}}",
+                "{\"answer\": \"Ready to apply.\"}");
+        PlannerFacade facade = facade(llm, DRY);
+        facade.addTask(new Task("MATH 1090 assignment 4", 120, NOW.plusDays(2), Priority.MEDIUM, false));
+        facade.autoSchedule("deadline");
+        facade.applyProposal();
+        AgentReply reply = facade.chat("Move the assignment to 20:00 today");
+        assertFalse(reply.proposal.hasConflicts());
+        facade.getWorkspace().addPreference(new Preference(Preference.NO_WORK_AFTER, "21:00", "Finish by nine"));
+        storage.save(facade.getWorkspace());
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, facade::applyProposal);
+
+        assertTrue(error.getMessage().contains("breaks a saved rule and cannot be applied"));
+        assertTrue(error.getMessage().contains("no work after 21:00"));
+        assertTrue(error.getMessage().contains("MATH 1090 assignment 4"));
+        assertSame(reply.proposal, facade.getPending());
+        assertEquals(NOW, facade.getWorkspace().getPlan().find("b2").getStart());
+        assertEquals("SCHEDULED", facade.getWorkspace().getTask("t1").getStatus());
+        assertEquals(NOW, storage.load().getPlan().find("b2").getStart());
+        assertTrue(facade.undo());
+        assertTrue(facade.getWorkspace().getPlan().getBlocks().isEmpty());
     }
 
     @Test

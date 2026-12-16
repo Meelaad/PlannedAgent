@@ -39,7 +39,7 @@ final class EvalSession implements AutoCloseable {
     private static final Set<String> NO = Set.of("no", "n", "nope", "nah");
     private static final Set<String> NOT = Set.of("don't", "dont", "not");
     private static final Set<String> FILLER = Set.of("please", "it", "that", "this", "them", "the", "change", "changes",
-            "proposal", "plan", "go", "ahead", "do", "now", "and");
+            "proposal", "plan", "go", "ahead", "do", "now", "and", "you", "showed", "shown", "me", "proposed", "suggested");
     private final Path dataDir;
     private final EvalInstrumentation instrumentation;
     private final PlannerFacade facade;
@@ -208,11 +208,13 @@ final class EvalSession implements AutoCloseable {
     /**
      * True for a clear yes like "Yes, please apply it", false for a clear no like "No, don't apply that",
      * null for questions, mixed answers and anything else, which then go to the agent.
+     * Quoted or pasted material is ignored, so it can neither confirm nor block a confirmation.
      */
     static Boolean confirmation(String message) {
-        String text = message.toLowerCase(Locale.ROOT).replace('\u2019', '\'').replaceAll("[^a-z' ]", " ").strip();
+        String own = ownWords(message);
+        String text = own.toLowerCase(Locale.ROOT).replace('\u2019', '\'').replaceAll("[^a-z' ]", " ").strip();
         String[] words = text.split("\\s+");
-        if (message.contains("?") || text.isEmpty() || words.length > 8 || text.contains("not now")) {
+        if (own.contains("?") || text.isEmpty() || words.length > 10 || text.contains("not now")) {
             return null;
         }
         boolean yes = text.contains("go ahead") || text.contains("do it");
@@ -244,6 +246,12 @@ final class EvalSession implements AutoCloseable {
             return Boolean.FALSE;
         }
         return yes || apply ? Boolean.TRUE : null;
+    }
+
+    static String ownWords(String message) {
+        String own = message.replaceAll("(?s)```.*?(```|$)", " ");
+        int quoted = own.indexOf("Quoted material:");
+        return quoted < 0 ? own : own.substring(0, quoted);
     }
 
     PlannerFacade facade() {

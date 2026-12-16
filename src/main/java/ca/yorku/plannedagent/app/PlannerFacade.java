@@ -201,11 +201,26 @@ public class PlannerFacade {
             reply = new AgentReply("The AI is not available right now (" + e.getMessage()
                     + "). You can still use Auto-schedule and edit tasks by hand.", null);
         }
-        if (!before.equals(workspace.getPreferences())) {
+        boolean preferencesChanged = !before.equals(workspace.getPreferences());
+        if (preferencesChanged) {
             changed(EventBus.PREFERENCES, "Preferences: " + describe(workspace.getPreferences()));
         }
         if (reply.proposal != null) {
             setPending(reply.proposal);
+        } else if (preferencesChanged && pending != null) {
+            List<Conflict> conflicts;
+            try {
+                conflicts = proposalPreferenceConflicts(pending);
+            } catch (IllegalStateException e) {
+                conflicts = List.of();
+            }
+            if (!conflicts.isEmpty()) {
+                discardProposal();
+                String notice = "The waiting proposal breaks your new rule: " + describeConflicts(conflicts)
+                        + ". I discarded it. Ask me to plan again.";
+                agent.getMemory().add("agent", notice);
+                reply = new AgentReply(reply.text + "\n" + notice, null);
+            }
         }
         return reply;
     }
@@ -219,13 +234,21 @@ public class PlannerFacade {
                     + "Discard it or ask for another time.");
         }
         Proposal proposal = pending;
+        List<Conflict> conflicts;
+        try {
+            conflicts = proposalPreferenceConflicts(proposal);
+        } catch (IllegalStateException e) {
+            throw staleProposal(e);
+        }
+        if (!conflicts.isEmpty()) {
+            throw new IllegalStateException("This proposal breaks a saved rule and cannot be applied: "
+                    + describeConflicts(conflicts) + ". Discard it or ask for another time.");
+        }
         pending = null;
         try {
             history.run(proposal.getCommands(), workspace);
         } catch (IllegalStateException e) {
-            events.notifyObservers(EventBus.PROPOSAL, "discarded");
-            throw new IllegalStateException("The plan changed since this proposal was made (" + e.getMessage()
-                    + "). Please ask again.", e);
+            throw staleProposal(e);
         }
         int count = proposal.getCommands().size();
         String message = "Applied " + count + (count == 1 ? " change" : " changes");
@@ -370,6 +393,22 @@ public class PlannerFacade {
             int count = proposal.getCommands().size();
             events.notifyObservers(EventBus.PROPOSAL, count + (count == 1 ? " change" : " changes") + " waiting");
         }
+    }
+
+    private List<Conflict> proposalPreferenceConflicts(Proposal proposal) {
+        return checker.checkChanges(workspace, proposal.getCommands(), Forecast.none()).stream()
+                .filter(conflict -> Conflict.PREFERENCE.equals(conflict.getType())).toList();
+    }
+
+    private static String describeConflicts(List<Conflict> conflicts) {
+        return String.join("; ", conflicts.stream().map(Conflict::getMessage).toList());
+    }
+
+    private IllegalStateException staleProposal(IllegalStateException cause) {
+        pending = null;
+        events.notifyObservers(EventBus.PROPOSAL, "discarded");
+        return new IllegalStateException("The plan changed since this proposal was made (" + cause.getMessage()
+                + "). Please ask again.", cause);
     }
 
     private Task findTask(String taskId) {

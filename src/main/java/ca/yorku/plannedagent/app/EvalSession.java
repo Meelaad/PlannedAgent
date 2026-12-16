@@ -43,7 +43,7 @@ final class EvalSession implements AutoCloseable {
     private static final Set<String> BEFORE_NOUN = Set.of("the", "that", "this", "your", "apply");
     private static final Set<String> NAMES_PROPOSAL = Set.of("proposal", "plan", "change", "changes", "that", "it", "one");
     private static final Set<String> FILLER = Set.of("please", "it", "that", "this", "them", "the", "change", "changes",
-            "proposal", "plan", "go", "ahead", "do", "now", "and", "you", "showed", "shown", "me", "proposed", "suggested", "one");
+            "proposal", "plan", "go", "ahead", "do", "now", "and", "you", "your", "showed", "shown", "me", "proposed", "suggested", "one");
     private final Path dataDir;
     private final EvalInstrumentation instrumentation;
     private final PlannerFacade facade;
@@ -217,7 +217,7 @@ final class EvalSession implements AutoCloseable {
      */
     static Boolean confirmation(String message) {
         String own = ownWords(message);
-        String text = own.toLowerCase(Locale.ROOT).replace('\u2019', '\'').replaceAll("[^a-z' ]", " ").strip();
+        String text = own.toLowerCase(Locale.ROOT).replace('\u2019', '\'').replaceAll("[^a-z' ]", " ").replaceAll("\\s+", " ").strip();
         String[] words = text.split("\\s+");
         if (own.contains("?") || text.isEmpty() || words.length > 10 || text.contains("not now")) {
             return null;
@@ -229,7 +229,11 @@ final class EvalSession implements AutoCloseable {
         boolean discard = false;
         for (int i = 0; i < words.length; i++) {
             String word = words[i];
-            boolean negated = i > 0 && NOT.contains(words[i - 1]);
+            int before = i - 1;
+            while (before >= 0 && words[before].equals("please")) {
+                before--;
+            }
+            boolean negated = before >= 0 && NOT.contains(words[before]);
             if (NO.contains(word) || NOT.contains(word)) {
                 refuse = true;
             } else if (word.equals("discard") || word.equals("cancel")) {
@@ -240,6 +244,9 @@ final class EvalSession implements AutoCloseable {
             } else if (word.equals("apply")) {
                 apply = apply || !negated;
             } else if (YES.contains(word)) {
+                if (negated && !word.equals("confirm")) {
+                    return null;
+                }
                 yes = yes || !negated;
             } else if (word.equals("you") && (i == 0 || !NAMES_PROPOSAL.contains(words[i - 1]))) {
                 return null;
@@ -248,6 +255,8 @@ final class EvalSession implements AutoCloseable {
             } else if (AFTER_YOU.contains(word) && (i == 0 || !words[i - 1].equals("you"))) {
                 return null;
             } else if (word.equals("me") && (i == 0 || !AFTER_YOU.contains(words[i - 1]))) {
+                return null;
+            } else if (word.equals("do") && (i + 1 == words.length || !Set.of("it", "not").contains(words[i + 1]))) {
                 return null;
             } else if (!FILLER.contains(word)) {
                 return null;

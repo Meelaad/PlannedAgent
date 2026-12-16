@@ -191,6 +191,18 @@ class EvalSessionTest {
         assertNull(EvalSession.confirmation("~~~Yes, apply it~~~"));
         assertNull(EvalSession.confirmation("ok, showed me the proposal"));
         assertNull(EvalSession.confirmation("sure, proposed the plan"));
+        assertEquals(Boolean.TRUE, EvalSession.confirmation("Yes, apply your proposal"));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("No, discard your changes"));
+        assertNull(EvalSession.confirmation("Not, now"));
+        assertNull(EvalSession.confirmation("Not  now, please."));
+        assertEquals(Boolean.TRUE, EvalSession.confirmation("Go  ahead"));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Don't, please, do it."));
+        assertNull(EvalSession.confirmation("Not sure"));
+        assertNull(EvalSession.confirmation("Not okay"));
+        assertNull(EvalSession.confirmation("Don't, please, discard it"));
+        assertNull(EvalSession.confirmation("Do not please cancel it"));
+        assertNull(EvalSession.confirmation("do the changes apply"));
+        assertNull(EvalSession.confirmation("do the changes not apply"));
         assertNull(EvalSession.confirmation("\"Yes, apply it\""));
         assertNull(EvalSession.confirmation("\u201CYes, apply it\u201D"));
         assertNull(EvalSession.confirmation("> Yes, apply it"));

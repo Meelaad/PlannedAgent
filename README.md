@@ -4,7 +4,7 @@ EECS 3311 Software Design, Fall 2026. Course project by Milad Jafarieh.
 
 PlannedAgent turns a quick list of things to do into a week plan with no clashes.
 
-* You type your tasks in one sentence, and the agent turns them into tasks.
+* You describe several tasks in one sentence and the agent splits them into separate tasks.
 * It plans your week around your classes, your rules ("no studying after 10pm") and the weather.
 * It shows you a proposal that you can apply, change by chat, or undo.
 
@@ -16,7 +16,7 @@ It has a Swing GUI and a command-line interface. It runs on the free Gemini API,
 |---|---|---|
 | 1: Design | [Stage 1 Design Report](docs/stage1/Stage1-Design-Report.md) (overview, 11 features, class / use-case / sequence diagrams, 7 design patterns, traceability) | Done |
 | 2: Implementation | Source code in `src/`, this setup guide, [Stage 2 Implementation Report](docs/stage2/stage2-report.pdf) (feature mapping, patterns, updated class and sequence diagrams, changes, AI collaboration, verification) | Done |
-| 3: Testing | JUnit tests, KUMA agent tests, failure analysis | Next |
+| 3: Testing | 234 JUnit tests, KUMA agent profile and ten official Cases, failure analysis, fixes and retest, [Stage 3 Testing and Validation Report](docs/stage3/stage3-report.pdf) | Done |
 
 ## Features
 
@@ -51,7 +51,7 @@ The [Stage 2 report](docs/stage2/stage2-report.pdf) links every feature to its s
   * **Ollama (local, no key):** install [Ollama](https://ollama.com), then run `ollama pull qwen3.5`.
 * Internet access for Gemini and for the weather forecast ([Open-Meteo](https://open-meteo.com), free, no key).
 
-Maven does not need to be installed: the project includes the Maven wrapper (`mvnw` / `mvnw.cmd`), which downloads the right Maven version the first time. Dependencies (Gson, JUnit 5) are downloaded by Maven automatically.
+Maven does not need to be installed: the project includes the Maven wrapper (`mvnw` / `mvnw.cmd`), which downloads the right Maven version the first time. Dependencies (Gson, OkHttp, OpenTelemetry, JUnit 5) are downloaded by Maven automatically.
 
 ## Setup
 
@@ -211,6 +211,8 @@ New-Item -ItemType Directory -Path results -Force | Out-Null
 docker build -t java-agent-eval:course .
 ```
 
+The next two commands run in the `kuma` folder.
+
 Local check with your own questions (free for KUMA, but it calls Gemini):
 
 ```powershell
@@ -233,13 +235,25 @@ Remove-Item Env:KUMA_API_KEY
 
 A finished run prints `Run state: report_ready`. The generated Case is `results/run_<id>-case.json`, the Judge report is `results/run_<id>.json`, and the step submissions with the trace evidence are under `results/.kuma/runs/run_<id>/`. The ten official Cases, the logs and the Codex prompts are in `docs/stage3/`.
 
+`kuma\run-kuma.ps1` runs the same commands and saves the console output to `docs/stage3/logs/`. It finds its own folder, so the examples below are run from the repository folder (`cd ..` if you are still in `kuma`). It reads `GEMINI_API_KEY` and `KUMA_API_KEY` from your Windows user variables and only passes their names to Docker.
+
+```powershell
+cd ..
+.\kuma\run-kuma.ps1 -Mode preflight -Log my-check.log -Inputs '["Plan my week please", "yes"]'
+.\kuma\run-kuma.ps1 -Mode evaluate -Log case-01.log
+.\kuma\run-kuma.ps1 -Mode rerun -Log case-03.log -CaseFile run_<id>-case.json
+.\kuma\run-kuma.ps1 -Mode strategies -Log strategies.log
+```
+
+`-Mode rerun` runs a saved Case again with `kuma/rerun_saved_case.py`, without generating a new one, so only the Judge credit is used. The Case file has to be in `kuma/results/`. On a fresh clone that folder is empty, so copy one of the saved Cases first, for example `Copy-Item docs\stage3\evidence\official\case-01-run_48fd485b4439488797fc5188707bc135\run_48fd485b4439488797fc5188707bc135-case.json kuma\results\` and then `-CaseFile run_48fd485b4439488797fc5188707bc135-case.json`. I used it when the Judge call failed with "Service is busy", and with `-Image java-agent-eval:fixed` to retest the fixed agent on the same Cases. That image was built from the retested commit named in section 1.3 of the report, with the build block above and `docker build -t java-agent-eval:fixed .` as the last line. The latest commit adds a few small changes after the retests (section 5.1), and I built it the same way as `java-agent-eval:final`. The official runs used `java-agent-eval:course` built from the evaluated commit.
+
 ## Tests
 
 ```sh
 ./mvnw test
 ```
 
-The JUnit 5 tests cover the model and task states, the scheduler and strategies, conflicts, commands with undo and redo, storage, the LLM and weather adapters (against a local stub server), the agent loop and its tools (with a scripted fake LLM), the facade, the CLI and the KUMA eval session (protocol, state between inputs, yes/no, the time budget and trace export). No test needs an API key or the internet. There are 217 tests.
+The JUnit 5 tests cover the model and task states, the scheduler and strategies, conflicts, commands with undo and redo, storage, the LLM and weather adapters (against a local stub server), the agent loop and its tools (with a scripted fake LLM), the facade, the CLI and the KUMA eval session (protocol, state between inputs, yes/no, the time budget and trace export). No test needs an API key or the internet. There are 234 tests.
 
 ## How it is built
 

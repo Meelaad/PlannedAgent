@@ -1,0 +1,25 @@
+# 2026-12-15 15:56:37 build PlannedAgent, image, keyless protocol preflight
+> .\mvnw.cmd -q package
+exit 0
+> docker build -t java-agent-eval:course .   (from kuma\)
+sha256:c4e331a2e2ba934f4eb8ed303ca36c0e40011ff3ff03c9df609ce04d39b426e0
+exit 0
+> PREFLIGHT_INPUTS=["What is due this week?", "Plan my week please", "yes"] (no model key)
+> docker run --rm -e PREFLIGHT_INPUTS --mount type=bind,source=<kuma>/results,target=/results java-agent-eval:course python preflight.py
+Trace spans/models/tools: 2 1 0
+Trace reasons: ['trace_attribute_not_allowlisted', 'trace_model_content_not_recorded']
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 2 1 0
+Trace reasons: ['trace_attribute_not_allowlisted', 'trace_model_content_not_recorded']
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 2 1 0
+Trace reasons: ['trace_attribute_not_allowlisted', 'trace_model_content_not_recorded']
+Capture note: model request/response observations are missing.
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Preflight: execution PASS; 3 Inputs in one Java session
+exit 0

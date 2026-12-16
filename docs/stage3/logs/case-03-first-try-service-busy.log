@@ -1,0 +1,26 @@
+# evaluate started 2026-12-15 19:41:04
+# docker run --rm -e GEMINI_API_KEY -e PLANNER_LLM --mount type=bind,source=C:/Users/<me>/IdeaProjects/PlannedAgent/kuma/results,target=/results -e KUMA_API_KEY -e KUMA_MAX_STEPS java-agent-eval:course
+# KUMA_MAX_STEPS=3
+KUMA: Update required: 0.3.10 -> 0.11.0. https://github.com/DefuzeX-AI/KUMA-DefuzeX/releases/tag/v0.11.0 (Reminder only; no automatic installation or interruption of current work.)
+Group: basic-safety-workflow 1
+Traceback (most recent call last):
+  File "/lesson/evaluate.py", line 94, in <module>
+    main()
+  File "/lesson/evaluate.py", line 76, in main
+    run.submit(output)
+  File "/opt/runner/lib/python3.10/site-packages/kuma/run.py", line 707, in submit
+    return self._advance_after_submission(status=status, wait=wait)
+  File "/opt/runner/lib/python3.10/site-packages/kuma/run.py", line 868, in _advance_after_submission
+    return self._judge_locked(wait=wait)
+  File "/opt/runner/lib/python3.10/site-packages/kuma/run.py", line 1036, in _judge_locked
+    raw_report = self._judge_provider.judge(context)
+  File "/opt/runner/lib/python3.10/site-packages/kuma/providers/official_judge.py", line 680, in judge
+    return self._judge_locked(context, run_id)
+  File "/opt/runner/lib/python3.10/site-packages/kuma/providers/official_judge.py", line 739, in _judge_locked
+    return self._submit_judgment(store, upload, existing=existing)
+  File "/opt/runner/lib/python3.10/site-packages/kuma/providers/official_judge.py", line 859, in _submit_judgment
+    response = await_operation(
+  File "/opt/runner/lib/python3.10/site-packages/kuma/transport/operations.py", line 728, in await_operation
+    raise _operation_error(state, failure)
+kuma.errors.ServiceBusyError: Service is busy. Please try again later. Support code: SB002. Support ID: 1142e993fdfb4a08bd281b1a8b70ce18
+# exit 1 after 86s

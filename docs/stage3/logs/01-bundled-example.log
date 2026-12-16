@@ -1,0 +1,17 @@
+# 2026-12-15 15:54:22 bundled calculator example, from KUMA-Java\course-demo
+> ..\..\PlannedAgent\mvnw.cmd -q -f java-example/pom.xml package
+exit 0
+> docker build -t java-agent-eval:course .
+sha256:e966c249cfffb491e1199789befda91f76bab8abfb2fc7fa4fd0d5b3e6b94039
+exit 0
+> docker run --rm -e PREFLIGHT_MOCK_MODEL -e PREFLIGHT_EXPECTED --mount type=bind,source=<course-demo>/results,target=/results java-agent-eval:course python preflight.py
+Trace spans/models/tools: 2 1 0
+Trace reasons: ['trace_attribute_not_allowlisted']
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 2 1 0
+Trace reasons: ['trace_attribute_not_allowlisted']
+Capture note: executed-tool arguments/result are missing.
+Redacted or partial Evidence is not complete capture.
+Preflight: execution PASS; 2 Inputs in one Java session
+exit 0

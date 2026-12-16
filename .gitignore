@@ -33,3 +33,4 @@ traces/
 # KUMA evaluation output
 kuma/my-agent.jar
 kuma/results/
+!docs/stage3/logs/*.log

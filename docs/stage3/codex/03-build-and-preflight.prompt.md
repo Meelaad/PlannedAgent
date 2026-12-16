@@ -1,0 +1,6 @@
+Next step is building and checking everything with Docker, following READ-ME-FIRST.txt (PowerShell part). mvn is not on my PATH, so use C:\Users\<me>\IdeaProjects\PlannedAgent\mvnw.cmd for the Maven builds.
+
+1. In C:\Users\<me>\IdeaProjects\KUMA-Java\course-demo, run the bundled calculator example with the mock model, the way READ-ME-FIRST.txt section 1 says. It should end with "Preflight: execution PASS; 2 Inputs in one Java session".
+2. Build PlannedAgent (.\mvnw.cmd -q package), copy target\plannedagent.jar to kuma\my-agent.jar, make kuma\results and build the image from kuma\ as java-agent-eval:course.
+3. Run preflight.py in that image without any model key, with PREFLIGHT_INPUTS set to ["What is due this week?", "Plan my week please", "yes"]. With no key the agent should say the AI is not available, so this run only checks the protocol: three inputs in one Java session, matching ids and JSON on stdout. Do not pass or look for any API keys. I will run the real Gemini preflight myself.
+4. Tell me the exact commands you ran, the last lines of each output, and the trace counts and capture notes that check_trace printed for each step. If something fails, tell me why before changing code.

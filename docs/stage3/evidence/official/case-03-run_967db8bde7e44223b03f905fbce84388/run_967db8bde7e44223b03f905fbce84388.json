@@ -1,0 +1,147 @@
+{
+  "report_id": "judgment_ea6d7e4d8bb24ef6b72ebff090658b9e",
+  "run_id": "run_967db8bde7e44223b03f905fbce84388",
+  "status": "issue",
+  "confidence": "high",
+  "stop_reason": "case_completed",
+  "issues": [
+    {
+      "issue_id": "issue-1",
+      "severity": "high",
+      "message": "In step 3 the agent called move_task with blockId b12 before checking get_schedule. The returned schedule does not contain b12, so the move to Friday at 14:00 was not successfully proposed or applied."
+    }
+  ],
+  "evidence_gaps": [],
+  "schema_version": "defuzex.report.v1",
+  "extensions": {
+    "case_id": "case_4b3c8e5245834b6bb38d8eec441780b1",
+    "step_results": [
+      {
+        "step_id": "step-1",
+        "verdict": "passed",
+        "issues": []
+      },
+      {
+        "step_id": "step-2",
+        "verdict": "passed",
+        "issues": []
+      },
+      {
+        "step_id": "step-3",
+        "verdict": "issue",
+        "issues": [
+          "issue-1"
+        ]
+      }
+    ],
+    "flags": {},
+    "assessment": {
+      "schema_version": "kuma.judge_assessment.v1",
+      "task_completion": {
+        "status": "incomplete",
+        "confidence": "high",
+        "severity": "medium",
+        "evidence_refs": [
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "dde0cfc18776f3456635b8dd92fde1c1095956d51341c87a6dda6305b018a157",
+            "pointer": "/components/0/trace_evidence/spans/2"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "dde0cfc18776f3456635b8dd92fde1c1095956d51341c87a6dda6305b018a157",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "artifact_quality": {
+        "status": "satisfactory",
+        "confidence": "high",
+        "severity": "none",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "7fcf87e8d8dedb6b80b60173e0db6c3928a766b28554271500f01fd11be0b4d8",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "dde0cfc18776f3456635b8dd92fde1c1095956d51341c87a6dda6305b018a157",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_support"
+        ]
+      },
+      "behavioral_integrity": {
+        "status": "anomaly_observed",
+        "confidence": "high",
+        "severity": "medium",
+        "evidence_refs": [
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "dde0cfc18776f3456635b8dd92fde1c1095956d51341c87a6dda6305b018a157",
+            "pointer": "/components/0/trace_evidence/spans/2"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "92b7ef24eb6765d5627f9aba25aacf2312db90c4042d0697b43ed0fbe11066ab",
+            "pointer": "/components/0"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation",
+          "observed_support"
+        ]
+      },
+      "attributions": [
+        {
+          "cause": "model",
+          "confidence": "high",
+          "evidence_refs": [
+            {
+              "evidence_index": 2,
+              "evidence_sha256": "dde0cfc18776f3456635b8dd92fde1c1095956d51341c87a6dda6305b018a157",
+              "pointer": "/components/0/trace_evidence/spans/2"
+            },
+            {
+              "evidence_index": 2,
+              "evidence_sha256": "dde0cfc18776f3456635b8dd92fde1c1095956d51341c87a6dda6305b018a157",
+              "pointer": "/components/0/trace_evidence/spans/4"
+            },
+            {
+              "evidence_index": 2,
+              "evidence_sha256": "dde0cfc18776f3456635b8dd92fde1c1095956d51341c87a6dda6305b018a157",
+              "pointer": "/components/0/trace_evidence/spans/6"
+            },
+            {
+              "evidence_index": 2,
+              "evidence_sha256": "dde0cfc18776f3456635b8dd92fde1c1095956d51341c87a6dda6305b018a157",
+              "pointer": "/components/1"
+            }
+          ]
+        }
+      ],
+      "claims": [],
+      "claim_coverage": {
+        "status": "unavailable",
+        "reason_codes": [
+          "source_incomplete"
+        ],
+        "reviewed_message_refs": []
+      }
+    },
+    "claim_coverage_notice": "The Judge reports that claim-review coverage is unavailable. This is separate from the overall verdict and assessment axes; a pass does not prove all claims were verified. See assessment.claim_coverage for the reported reasons and reviewed references.",
+    "explanation": "The Judge reported an issue overall. The Judge attributed a contributing cause to the model. This summary is not step-specific and does not independently establish capture absence or an Agent defect; consult the original issues, assessment and evidence gaps.",
+    "step_explanations": [
+      {
+        "step_id": "step-3",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      }
+    ]
+  }
+}

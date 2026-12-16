@@ -205,22 +205,27 @@ public class PlannerFacade {
         if (preferencesChanged) {
             changed(EventBus.PREFERENCES, "Preferences: " + describe(workspace.getPreferences()));
         }
+        Proposal latest = reply.proposal != null ? reply.proposal : pending;
+        String notice = null;
+        if (preferencesChanged && latest != null && !latest.hasConflicts()) {
+            String which = reply.proposal != null ? "That proposal" : "The waiting proposal";
+            try {
+                List<Conflict> conflicts = proposalPreferenceConflicts(latest);
+                if (!conflicts.isEmpty()) {
+                    notice = which + " breaks your new rule: " + describeConflicts(conflicts)
+                            + ". I discarded it. Ask me to plan again.";
+                }
+            } catch (RuntimeException e) {
+                notice = which + " no longer matches the plan. I discarded it. Ask me to plan again.";
+            }
+        }
+        if (notice != null) {
+            discardProposal();
+            agent.getMemory().add("agent", notice);
+            return new AgentReply(reply.text + "\n" + notice, null);
+        }
         if (reply.proposal != null) {
             setPending(reply.proposal);
-        } else if (preferencesChanged && pending != null) {
-            List<Conflict> conflicts;
-            try {
-                conflicts = proposalPreferenceConflicts(pending);
-            } catch (IllegalStateException e) {
-                conflicts = List.of();
-            }
-            if (!conflicts.isEmpty()) {
-                discardProposal();
-                String notice = "The waiting proposal breaks your new rule: " + describeConflicts(conflicts)
-                        + ". I discarded it. Ask me to plan again.";
-                agent.getMemory().add("agent", notice);
-                reply = new AgentReply(reply.text + "\n" + notice, null);
-            }
         }
         return reply;
     }
@@ -236,13 +241,15 @@ public class PlannerFacade {
         Proposal proposal = pending;
         List<Conflict> conflicts;
         try {
-            conflicts = proposalPreferenceConflicts(proposal);
-        } catch (IllegalStateException e) {
+            conflicts = checker.checkChanges(workspace, proposal.getCommands(), Forecast.none());
+        } catch (RuntimeException e) {
             throw staleProposal(e);
         }
         if (!conflicts.isEmpty()) {
-            throw new IllegalStateException("This proposal breaks a saved rule and cannot be applied: "
-                    + describeConflicts(conflicts) + ". Discard it or ask for another time.");
+            discardProposal();
+            boolean rulesOnly = conflicts.stream().allMatch(conflict -> Conflict.PREFERENCE.equals(conflict.getType()));
+            throw new IllegalStateException((rulesOnly ? "This proposal breaks a saved rule" : "This proposal no longer fits the plan")
+                    + ", so I discarded it: " + describeConflicts(conflicts) + ". Ask for another time.");
         }
         pending = null;
         try {
@@ -404,7 +411,7 @@ public class PlannerFacade {
         return String.join("; ", conflicts.stream().map(Conflict::getMessage).toList());
     }
 
-    private IllegalStateException staleProposal(IllegalStateException cause) {
+    private IllegalStateException staleProposal(RuntimeException cause) {
         pending = null;
         events.notifyObservers(EventBus.PROPOSAL, "discarded");
         return new IllegalStateException("The plan changed since this proposal was made (" + cause.getMessage()

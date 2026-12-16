@@ -335,10 +335,11 @@ class PlannerFacadeTest {
 
         IllegalStateException error = assertThrows(IllegalStateException.class, facade::applyProposal);
 
-        assertTrue(error.getMessage().contains("breaks a saved rule and cannot be applied"));
+        assertTrue(error.getMessage().contains("breaks a saved rule, so I discarded it"));
         assertTrue(error.getMessage().contains("no work after 21:00"));
         assertTrue(error.getMessage().contains("MATH 1090 assignment 4"));
-        assertSame(reply.proposal, facade.getPending());
+        assertNull(facade.getPending());
+        assertTrue(heard.contains("PROPOSAL discarded"));
         assertEquals(NOW, facade.getWorkspace().getPlan().find("b2").getStart());
         assertEquals("SCHEDULED", facade.getWorkspace().getTask("t1").getStatus());
         assertEquals(NOW, storage.load().getPlan().find("b2").getStart());
@@ -352,6 +353,78 @@ class PlannerFacadeTest {
         AgentReply reply = facade.chat("plan my week");
         assertTrue(reply.text.startsWith("The AI is not available right now"));
         assertNull(reply.proposal);
+    }
+
+    @Test
+    void proposalMadeBeforeARuleInTheSameTurnIsDiscarded() {
+        ScriptedLlm llm = new ScriptedLlm(
+                "{\"tool\": \"schedule_tasks\", \"args\": {}}",
+                "{\"tool\": \"remember_preference\", \"args\": {\"rule\": \"NO_WORK_AFTER\", \"value\": \"21:00\"}}",
+                "{\"answer\": \"Here is your plan.\"}");
+        PlannerFacade facade = facade(llm, DRY);
+        facade.addTask(new Task("MATH 1090 assignment 4", 120, NOW.plusDays(2), Priority.MEDIUM, false));
+        facade.addEvent(new FixedEvent("Daytime commitments", NOW, NOW.withHour(20)));
+
+        AgentReply reply = facade.chat("Plan my week, and I never work after 21:00");
+
+        assertNull(reply.proposal);
+        assertNull(facade.getPending());
+        assertTrue(reply.text.contains("That proposal breaks your new rule"));
+        assertTrue(heard.stream().noneMatch(h -> h.startsWith("PROPOSAL")));
+        assertTrue(facade.getWorkspace().getPlan().getBlocks().isEmpty());
+        assertEquals("21:00", storage.load().getPreferences().get(0).getValue());
+    }
+
+    @Test
+    void ruleChangeWithStaleWaitingProposalDoesNotBreakChat() {
+        ScriptedLlm llm = new ScriptedLlm(
+                "{\"tool\": \"remember_preference\", \"args\": {\"rule\": \"NO_WORK_AFTER\", \"value\": \"21:00\"}}",
+                "{\"answer\": \"Saved.\"}");
+        PlannerFacade facade = facade(llm, DRY);
+        facade.addTask(new Task("Report", 60, null, null, false));
+        facade.autoSchedule("deadline");
+        facade.deleteTask("t1");
+
+        AgentReply reply = facade.chat("No work after 21:00");
+
+        assertTrue(reply.text.startsWith("Saved.\n"));
+        assertTrue(reply.text.contains("The waiting proposal no longer matches the plan. I discarded it."));
+        assertNull(reply.proposal);
+        assertNull(facade.getPending());
+        assertTrue(heard.contains("PROPOSAL discarded"));
+        assertTrue(facade.getWorkspace().getPlan().getBlocks().isEmpty());
+    }
+
+    @Test
+    void applyRefusesProposalThatOverlapsAnEventAddedWhileItWaited() {
+        PlannerFacade facade = facade(new ScriptedLlm(), DRY);
+        facade.addTask(new Task("Report", 60, null, null, false));
+        facade.autoSchedule("deadline");
+        facade.addEvent(new FixedEvent("Dentist", NOW, NOW.plusHours(2)));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, facade::applyProposal);
+
+        assertTrue(e.getMessage().startsWith("This proposal no longer fits the plan, so I discarded it"));
+        assertTrue(e.getMessage().contains("Dentist"));
+        assertNull(facade.getPending());
+        assertTrue(facade.getWorkspace().getPlan().getBlocks().isEmpty());
+    }
+
+    @Test
+    void applyRefusesProposalThatMissesADeadlineMovedWhileItWaited() {
+        PlannerFacade facade = facade(new ScriptedLlm(), DRY);
+        facade.addTask(new Task("Report", 60, NOW.plusDays(3), null, false));
+        facade.autoSchedule("deadline");
+        Task earlier = facade.getWorkspace().getTasks().get(0).copy();
+        earlier.setDeadline(NOW.plusMinutes(30));
+        facade.updateTask(earlier);
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, facade::applyProposal);
+
+        assertTrue(e.getMessage().startsWith("This proposal no longer fits the plan, so I discarded it"));
+        assertTrue(e.getMessage().contains("Report"));
+        assertNull(facade.getPending());
+        assertTrue(facade.getWorkspace().getPlan().getBlocks().isEmpty());
     }
 
     @Test

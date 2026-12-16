@@ -86,7 +86,7 @@ class ChangeToolsTest {
 
     @Test
     void unknownBlockExplainsThatProposedBlocksCannotBeMoved() {
-        ToolResult result = move.run(Map.of("blockId", "b12", "newStart", "2026-11-04T10:00"), workspace);
+        ToolResult result = move.run(Map.of("blockId", "b12", "day", "2026-11-04", "time", "10:00"), workspace);
         assertFalse(result.ok);
         assertTrue(result.text.contains("There is no planned block 'b12'"));
         assertTrue(result.text.contains("only in a proposal the student has not applied yet"));

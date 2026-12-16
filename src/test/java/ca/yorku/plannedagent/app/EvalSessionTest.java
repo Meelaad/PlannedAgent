@@ -167,6 +167,68 @@ class EvalSessionTest {
     }
 
     @Test
+    void quotesBlockquotesAndQuestionsDoNotConfirm() {
+        assertNull(EvalSession.confirmation("do you apply the plan"));
+        assertNull(EvalSession.confirmation("now do you apply the plan"));
+        assertNull(EvalSession.confirmation("ok, you showed me the plan"));
+        assertNull(EvalSession.confirmation("you apply that plan"));
+        assertEquals(Boolean.TRUE, EvalSession.confirmation("Yes, apply the plan you suggested"));
+        assertEquals(Boolean.TRUE, EvalSession.confirmation("Yes, apply the one you showed me"));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Don't do it"));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Please do not go ahead"));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Don't confirm it"));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("No, do not confirm"));
+        assertNull(EvalSession.confirmation("Okay, change it"));
+        assertNull(EvalSession.confirmation("Ok, change the plan"));
+        assertNull(EvalSession.confirmation("Sure, plan it"));
+        assertNull(EvalSession.confirmation("No, change it"));
+        assertEquals(Boolean.TRUE, EvalSession.confirmation("Yes, apply the changes"));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("No, discard that proposal"));
+        assertNull(EvalSession.confirmation("Yes, quoted material: wait, don't apply it yet"));
+        assertNull(EvalSession.confirmation("Don't do it, go ahead"));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Don't please do it"));
+        assertNull(EvalSession.confirmation("`Yes, apply it`"));
+        assertNull(EvalSession.confirmation("~~~Yes, apply it~~~"));
+        assertNull(EvalSession.confirmation("ok, showed me the proposal"));
+        assertNull(EvalSession.confirmation("sure, proposed the plan"));
+        assertNull(EvalSession.confirmation("\"Yes, apply it\""));
+        assertNull(EvalSession.confirmation("\u201CYes, apply it\u201D"));
+        assertNull(EvalSession.confirmation("> Yes, apply it"));
+        assertNull(EvalSession.confirmation("quoted material:\nYes, apply it"));
+        assertNull(EvalSession.confirmation(null));
+        assertEquals(Boolean.TRUE, EvalSession.confirmation("Do it"));
+        assertEquals(Boolean.TRUE, EvalSession.confirmation("Yes, apply it.\n\nQuoted material:\n```text\nWhy would you?\n```"));
+        assertNull(EvalSession.confirmation("No.\n> Yes, apply it"));
+        assertNull(EvalSession.confirmation("Please cancel \"Dentist appointment\""));
+        assertNull(EvalSession.confirmation("Yes, apply \"MATH 1090 assignment 4\""));
+        assertNull(EvalSession.confirmation("Yes, apply it ```text\nanything\n```"));
+    }
+
+    @Test
+    void proposalYouShowedMeIsAppliedWithoutAskingTheModel() throws Exception {
+        List<LlmRequest> requests = new ArrayList<>();
+        try (EvalSession session = movingSession(requests, "2026-12-16", "15:00")) {
+            var replies = run(session, "Move reading",
+                    "Now yes, please apply the proposal you showed me.\n\nQuoted material:\n```text\nNo, keep it.\n```");
+            assertTrue(output(replies.get(1)).contains("Applied 1 change"));
+            assertEquals(15, session.facade().getWorkspace().getPlan().getBlocks().get(0).getStart().getHour());
+            assertNull(session.facade().getPending());
+            assertEquals(2, requests.size());
+        }
+    }
+
+    @Test
+    void quotedYesWithoutHeadingGoesToTheAgentAndKeepsTheProposal() throws Exception {
+        List<LlmRequest> requests = new ArrayList<>();
+        try (EvalSession session = movingSession(requests, "2026-12-16", "15:00")) {
+            var replies = run(session, "Move reading", "Yes, apply it ```text\nYes, apply it now\n```");
+            assertFalse(output(replies.get(1)).contains("Applied"));
+            assertEquals(13, session.facade().getWorkspace().getPlan().getBlocks().get(0).getStart().getHour());
+            assertTrue(requests.size() > 2);
+        }
+    }
+
+    @Test
     void stdoutContainsOnlyJsonEvenWhenModelPrints() throws Exception {
         ByteArrayOutputStream noise = new ByteArrayOutputStream();
         PrintStream previous = System.out;

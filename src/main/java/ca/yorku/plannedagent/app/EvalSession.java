@@ -38,8 +38,12 @@ final class EvalSession implements AutoCloseable {
     private static final Set<String> YES = Set.of("yes", "y", "yeah", "yep", "ok", "okay", "sure", "confirm");
     private static final Set<String> NO = Set.of("no", "n", "nope", "nah");
     private static final Set<String> NOT = Set.of("don't", "dont", "not");
+    private static final Set<String> AFTER_YOU = Set.of("showed", "shown", "proposed", "suggested");
+    private static final Set<String> NOUNS = Set.of("change", "changes", "plan", "proposal");
+    private static final Set<String> BEFORE_NOUN = Set.of("the", "that", "this", "your", "apply");
+    private static final Set<String> NAMES_PROPOSAL = Set.of("proposal", "plan", "change", "changes", "that", "it", "one");
     private static final Set<String> FILLER = Set.of("please", "it", "that", "this", "them", "the", "change", "changes",
-            "proposal", "plan", "go", "ahead", "do", "now", "and", "you", "showed", "shown", "me", "proposed", "suggested");
+            "proposal", "plan", "go", "ahead", "do", "now", "and", "you", "showed", "shown", "me", "proposed", "suggested", "one");
     private final Path dataDir;
     private final EvalInstrumentation instrumentation;
     private final PlannerFacade facade;
@@ -208,7 +212,8 @@ final class EvalSession implements AutoCloseable {
     /**
      * True for a clear yes like "Yes, please apply it", false for a clear no like "No, don't apply that",
      * null for questions, mixed answers and anything else, which then go to the agent.
-     * Quoted or pasted material is ignored, so it can neither confirm nor block a confirmation.
+     * Text after a line starting with "Quoted material:" is ignored. Any other quoted text (code, "> " lines, double quotes)
+     * means the message is not a plain yes or no, so it goes to the agent.
      */
     static Boolean confirmation(String message) {
         String own = ownWords(message);
@@ -217,7 +222,8 @@ final class EvalSession implements AutoCloseable {
         if (own.contains("?") || text.isEmpty() || words.length > 10 || text.contains("not now")) {
             return null;
         }
-        boolean yes = text.contains("go ahead") || text.contains("do it");
+        String rest = text.replaceAll("\\b(don't|dont|not)( please)? (do it|go ahead)\\b", " ");
+        boolean yes = rest.contains("go ahead") || rest.contains("do it");
         boolean refuse = false;
         boolean apply = false;
         boolean discard = false;
@@ -234,7 +240,15 @@ final class EvalSession implements AutoCloseable {
             } else if (word.equals("apply")) {
                 apply = apply || !negated;
             } else if (YES.contains(word)) {
-                yes = true;
+                yes = yes || !negated;
+            } else if (word.equals("you") && (i == 0 || !NAMES_PROPOSAL.contains(words[i - 1]))) {
+                return null;
+            } else if (NOUNS.contains(word) && (i == 0 || !BEFORE_NOUN.contains(words[i - 1]))) {
+                return null;
+            } else if (AFTER_YOU.contains(word) && (i == 0 || !words[i - 1].equals("you"))) {
+                return null;
+            } else if (word.equals("me") && (i == 0 || !AFTER_YOU.contains(words[i - 1]))) {
+                return null;
             } else if (!FILLER.contains(word)) {
                 return null;
             }
@@ -249,9 +263,15 @@ final class EvalSession implements AutoCloseable {
     }
 
     static String ownWords(String message) {
-        String own = message.replaceAll("(?s)```.*?(```|$)", " ");
-        int quoted = own.indexOf("Quoted material:");
-        return quoted < 0 ? own : own.substring(0, quoted);
+        if (message == null) {
+            return "";
+        }
+        String own = message.split("(?im)^[ \\t]*quoted material:", 2)[0];
+        return own.replaceAll("(?s)```.*?(```|$)", " quoted ")
+                .replaceAll("(?s)~~~.*?(~~~|$)", " quoted ")
+                .replaceAll("`[^`]*(`|$)", " quoted ")
+                .replaceAll("(?m)^[ \\t]*>.*$", " quoted ")
+                .replaceAll("[\"\u201C\u201D][^\"\u201C\u201D]*([\"\u201C\u201D]|$)", " quoted ");
     }
 
     PlannerFacade facade() {

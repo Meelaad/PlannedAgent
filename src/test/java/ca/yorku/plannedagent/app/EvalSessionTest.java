@@ -203,6 +203,14 @@ class EvalSessionTest {
         assertNull(EvalSession.confirmation("Do not please cancel it"));
         assertNull(EvalSession.confirmation("do the changes apply"));
         assertNull(EvalSession.confirmation("do the changes not apply"));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Ok, discard it."));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Sure, cancel the proposal."));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Please go ahead and discard it."));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Don't go ahead and apply it"));
+        assertNull(EvalSession.confirmation("Please don't go and discard it"));
+        assertNull(EvalSession.confirmation("Ok, go"));
+        assertNull(EvalSession.confirmation("No, go"));
+        assertNull(EvalSession.confirmation("Yes, ahead"));
         assertNull(EvalSession.confirmation("\"Yes, apply it\""));
         assertNull(EvalSession.confirmation("\u201CYes, apply it\u201D"));
         assertNull(EvalSession.confirmation("> Yes, apply it"));

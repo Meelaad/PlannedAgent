@@ -230,7 +230,7 @@ final class EvalSession implements AutoCloseable {
         for (int i = 0; i < words.length; i++) {
             String word = words[i];
             int before = i - 1;
-            while (before >= 0 && words[before].equals("please")) {
+            while (before >= 0 && Set.of("please", "go", "ahead", "and").contains(words[before])) {
                 before--;
             }
             boolean negated = before >= 0 && NOT.contains(words[before]);
@@ -257,6 +257,10 @@ final class EvalSession implements AutoCloseable {
             } else if (word.equals("me") && (i == 0 || !AFTER_YOU.contains(words[i - 1]))) {
                 return null;
             } else if (word.equals("do") && (i + 1 == words.length || !Set.of("it", "not").contains(words[i + 1]))) {
+                return null;
+            } else if (word.equals("go") && (i + 1 == words.length || !words[i + 1].equals("ahead"))) {
+                return null;
+            } else if (word.equals("ahead") && (i == 0 || !words[i - 1].equals("go"))) {
                 return null;
             } else if (!FILLER.contains(word)) {
                 return null;

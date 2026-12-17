@@ -36,6 +36,7 @@ final class EvalSession implements AutoCloseable {
 
     private static final Gson GSON = new Gson();
     private static final Set<String> YES = Set.of("yes", "y", "yeah", "yep", "ok", "okay", "sure", "confirm");
+    private static final Set<String> SOFT_YES = Set.of("ok", "okay", "sure");
     private static final Set<String> NO = Set.of("no", "n", "nope", "nah");
     private static final Set<String> NOT = Set.of("don't", "dont", "not");
     private static final Set<String> AFTER_YOU = Set.of("showed", "shown", "proposed", "suggested");
@@ -222,8 +223,8 @@ final class EvalSession implements AutoCloseable {
         if (own.contains("?") || text.isEmpty() || words.length > 10 || text.contains("not now")) {
             return null;
         }
-        String rest = text.replaceAll("\\b(don't|dont|not)( please)? (do it|go ahead)\\b", " ");
-        boolean yes = rest.contains("go ahead") || rest.contains("do it");
+        boolean yes = false;
+        boolean softYes = false;
         boolean refuse = false;
         boolean apply = false;
         boolean discard = false;
@@ -247,7 +248,11 @@ final class EvalSession implements AutoCloseable {
                 if (negated && !word.equals("confirm")) {
                     return null;
                 }
-                yes = yes || !negated;
+                if (SOFT_YES.contains(word)) {
+                    softYes = true;
+                } else {
+                    yes = yes || !negated;
+                }
             } else if (word.equals("you") && (i == 0 || !NAMES_PROPOSAL.contains(words[i - 1]))) {
                 return null;
             } else if (NOUNS.contains(word) && (i == 0 || !BEFORE_NOUN.contains(words[i - 1]))) {
@@ -256,11 +261,21 @@ final class EvalSession implements AutoCloseable {
                 return null;
             } else if (word.equals("me") && (i == 0 || !AFTER_YOU.contains(words[i - 1]))) {
                 return null;
-            } else if (word.equals("do") && (i + 1 == words.length || !Set.of("it", "not").contains(words[i + 1]))) {
-                return null;
-            } else if (word.equals("go") && (i + 1 == words.length || !words[i + 1].equals("ahead"))) {
-                return null;
+            } else if (word.equals("do")) {
+                if (i + 1 == words.length || !Set.of("it", "not").contains(words[i + 1])) {
+                    return null;
+                }
+                yes = yes || (words[i + 1].equals("it") && !negated);
+            } else if (word.equals("go")) {
+                if (i + 1 == words.length || !words[i + 1].equals("ahead")) {
+                    return null;
+                }
+                yes = yes || !negated;
             } else if (word.equals("ahead") && (i == 0 || !words[i - 1].equals("go"))) {
+                return null;
+            } else if (word.equals("one") && (i == 0 || !Set.of("the", "that", "this").contains(words[i - 1]))) {
+                return null;
+            } else if (word.equals("now") && negated) {
                 return null;
             } else if (!FILLER.contains(word)) {
                 return null;
@@ -272,14 +287,15 @@ final class EvalSession implements AutoCloseable {
         if (refuse || discard) {
             return Boolean.FALSE;
         }
-        return yes || apply ? Boolean.TRUE : null;
+        return yes || apply || softYes ? Boolean.TRUE : null;
     }
 
     static String ownWords(String message) {
         if (message == null) {
             return "";
         }
-        String own = message.split("(?im)^[ \\t]*quoted material:", 2)[0];
+        String own = message.replaceAll("(?ims)^[ \\t]*quoted material:\\s*(```|~~~).*?(\\1|\\z)", " ")
+                .replaceAll("(?ims)^[ \\t]*quoted material:.*", " quoted ");
         return own.replaceAll("(?s)```.*?(```|$)", " quoted ")
                 .replaceAll("(?s)~~~.*?(~~~|$)", " quoted ")
                 .replaceAll("`[^`]*(`|$)", " quoted ")

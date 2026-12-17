@@ -370,9 +370,27 @@ class PlannerFacadeTest {
         assertNull(reply.proposal);
         assertNull(facade.getPending());
         assertTrue(reply.text.contains("That proposal breaks your new rule"));
+        assertTrue(reply.text.endsWith("21:00. I discarded it. Ask me to plan again."));
         assertTrue(heard.stream().noneMatch(h -> h.startsWith("PROPOSAL")));
         assertTrue(facade.getWorkspace().getPlan().getBlocks().isEmpty());
         assertEquals("21:00", storage.load().getPreferences().get(0).getValue());
+
+        PlannerFacade waiting = facade(new ScriptedLlm(
+                "{\"tool\": \"schedule_tasks\", \"args\": {}}",
+                "{\"tool\": \"remember_preference\", \"args\": {\"rule\": \"NO_WORK_AFTER\", \"value\": \"21:00\"}}",
+                "{\"answer\": \"Here is your plan.\"}"), DRY);
+        waiting.addTask(new Task("MATH 1090 assignment 4", 120, NOW.plusDays(2), Priority.MEDIUM, false));
+        waiting.addEvent(new FixedEvent("Daytime commitments", NOW, NOW.withHour(20)));
+        waiting.autoSchedule("deadline");
+        assertNotNull(waiting.getPending());
+
+        AgentReply both = waiting.chat("Plan it again, and I never work after 21:00");
+
+        assertNull(both.proposal);
+        assertNull(waiting.getPending());
+        assertTrue(both.text.contains("That proposal breaks your new rule"));
+        assertTrue(both.text.endsWith("I discarded it, and the proposal that was waiting before it. Ask me to plan again."));
+        assertTrue(waiting.getWorkspace().getPlan().getBlocks().isEmpty());
     }
 
     @Test
@@ -438,6 +456,18 @@ class PlannerFacadeTest {
         assertTrue(e.getMessage().startsWith("The plan changed"));
         assertTrue(facade.getWorkspace().getPlan().getBlocks().isEmpty());
         assertNull(facade.getPending());
+
+        PlannerFacade deleted = facade(new ScriptedLlm(), DRY);
+        deleted.addTask(new Task("Report", 60, null, null, false));
+        deleted.autoSchedule("deadline");
+        deleted.deleteTask("t1");
+        heard.clear();
+
+        IllegalStateException gone = assertThrows(IllegalStateException.class, deleted::applyProposal);
+        assertTrue(gone.getMessage().startsWith("The plan changed"));
+        assertTrue(deleted.getWorkspace().getPlan().getBlocks().isEmpty());
+        assertNull(deleted.getPending());
+        assertEquals(List.of("PROPOSAL discarded"), heard);
     }
 
     @Test

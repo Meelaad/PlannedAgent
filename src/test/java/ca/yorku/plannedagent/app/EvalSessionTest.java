@@ -164,6 +164,12 @@ class EvalSessionTest {
         assertNull(EvalSession.confirmation("What does it change?" + quote));
         assertNull(EvalSession.confirmation(quote));
         assertNull(EvalSession.confirmation("```yes```"));
+        assertNull(EvalSession.confirmation("Yes, please." + quote + "\nWait, does that clash with my tutorial?"));
+        assertNull(EvalSession.confirmation("Yes, please." + quote + "\nActually no, wait"));
+        assertNull(EvalSession.confirmation("Yes, apply it." + quote + "\nNo, don't"));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Ok." + quote + "\nNo, discard it."));
+        assertEquals(Boolean.TRUE, EvalSession.confirmation("Yes." + quote + "\nPlease apply it."));
+        assertNull(EvalSession.confirmation("Yes, apply it.\nQuoted material:\nno fence, so the end of the quote is unknown"));
     }
 
     @Test
@@ -211,6 +217,16 @@ class EvalSessionTest {
         assertNull(EvalSession.confirmation("Ok, go"));
         assertNull(EvalSession.confirmation("No, go"));
         assertNull(EvalSession.confirmation("Yes, ahead"));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Ok, don't apply it."));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Okay, no."));
+        assertNull(EvalSession.confirmation("Yes, don't apply it."));
+        assertEquals(Boolean.FALSE, EvalSession.confirmation("Don't go ahead and do it."));
+        assertEquals(Boolean.TRUE, EvalSession.confirmation("Go ahead and do it."));
+        assertNull(EvalSession.confirmation("Yes, apply one."));
+        assertEquals(Boolean.TRUE, EvalSession.confirmation("Yes, apply that one."));
+        assertNull(EvalSession.confirmation("Not, please, now."));
+        assertEquals(Boolean.TRUE, EvalSession.confirmation("Do it now."));
+        assertNull(EvalSession.confirmation("Don't go."));
         assertNull(EvalSession.confirmation("\"Yes, apply it\""));
         assertNull(EvalSession.confirmation("\u201CYes, apply it\u201D"));
         assertNull(EvalSession.confirmation("> Yes, apply it"));

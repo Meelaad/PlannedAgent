@@ -209,14 +209,16 @@ public class PlannerFacade {
         String notice = null;
         if (preferencesChanged && latest != null && !latest.hasConflicts()) {
             String which = reply.proposal != null ? "That proposal" : "The waiting proposal";
+            String discarded = reply.proposal != null && pending != null
+                    ? ". I discarded it, and the proposal that was waiting before it. Ask me to plan again."
+                    : ". I discarded it. Ask me to plan again.";
             try {
                 List<Conflict> conflicts = proposalPreferenceConflicts(latest);
                 if (!conflicts.isEmpty()) {
-                    notice = which + " breaks your new rule: " + describeConflicts(conflicts)
-                            + ". I discarded it. Ask me to plan again.";
+                    notice = which + " breaks your new rule: " + describeConflicts(conflicts) + discarded;
                 }
             } catch (RuntimeException e) {
-                notice = which + " no longer matches the plan. I discarded it. Ask me to plan again.";
+                notice = which + " no longer matches the plan" + discarded;
             }
         }
         if (notice != null) {
